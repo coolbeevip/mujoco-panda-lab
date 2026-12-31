@@ -48,13 +48,14 @@ The lab is open at the front and overhead. Coordinates are in metres with Z up. 
 Run the headless checks with Python assertions enabled. Omit the `-O` flag.
 
 ```bash
-python tools/mujoco_scene_check.py scene.xml --key ready
+python tools/mujoco_scene_check.py scene.xml --key ready --idle-seconds 5 --audit-collisions
 python tools/validate.py
 python tools/validate_studio.py
 ```
 
 | Test | Recorded result with MuJoCo 4.0.0 |
 | --- | --- |
+| Idle and collision geometry | Both validators check the 13 upstream Panda collision meshes, hold ready controls for one second of settling and five seconds of monitoring, and require uninterrupted sample support after settling. Use a fresh path with `--report` for per-joint measurements. |
 | Reset and repeatability | Zero initial contacts. Two 800-step trials with small actuator inputs produced identical states. |
 | Drop on bench and floor | A free 50 mm, 75 g cube fell 61 mm in each 500-step trial. Both first contacts occurred at step 57 and the cube settled on each surface. |
 | Finger approach | The test stops at first contact with the bench. |

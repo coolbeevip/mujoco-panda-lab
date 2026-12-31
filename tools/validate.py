@@ -2,6 +2,7 @@
 
 import hashlib, json, sys
 import numpy as np
+from mujoco_idle import run_idle
 from probe import R, m, mj, reset, step, contacts, solve, gains, push
 
 
@@ -48,6 +49,32 @@ for name in ["tcp", "left_finger_tip", "right_finger_tip"]:
     assert m.site(name).id >= 0
 for name in ["hero", "overview", "bench", "room", "plan", "detail"]:
     assert m.camera(name).id >= 0
+
+
+def check_idle_and_meshes():
+    """Reject unintended mesh contacts and loss of support under ready controls."""
+    meshes = m.geom_type == mj.mjtGeom.mjGEOM_MESH
+    candidates = (m.geom_contype | m.geom_conaffinity) != 0
+    candidates[m.pair_geom1] = True
+    candidates[m.pair_geom2] = True
+    expected = [(f"link{i}", f"link{i}_c") for i in (0, 1, 2, 3, 4, 6, 7)]
+    expected.extend(("link5", f"link5_c{i}") for i in range(3))
+    expected.extend([("hand", "hand_c"), ("left_finger", "finger_0"), ("right_finger", "finger_0")])
+    ids = np.flatnonzero(meshes & candidates)
+    pairs = [(m.body(m.geom_bodyid[i]).name, m.mesh(m.geom_dataid[i]).name) for i in ids]
+    verify(sorted(pairs) == sorted(expected), f"Unexpected collision meshes: {pairs}")
+    verify(np.all(m.geom_group[ids] == 3), "Collision mesh visible to task cameras")
+
+    result = run_idle(m, reset(), seconds=5, settle=1, config={
+        "limits": {"peak_m": 0.001, "drift_m": 0.0001, "peak_deg": 1, "drift_deg": 0.01},
+        "support": [["sample", "bed_collision"]],
+        "max_penetration_m": 0.0005,
+    })
+    verify(not result["failures"], "; ".join(result["failures"]))
+    print(f"Idle checks passed for {result['steps']} steps and {len(ids)} collision meshes.")
+
+
+check_idle_and_meshes()
 
 
 def baseline():
